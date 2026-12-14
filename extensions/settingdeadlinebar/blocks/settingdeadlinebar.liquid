@@ -1,6 +1,11 @@
 ﻿{% assign cfg = app.metafields.settingdeadlinebar.settings.value %}
 
-{% if cfg.active == true and (cfg.message != blank or cfg.showCountdown == true) %}
+{%- assign has_content = false -%}
+{%- if cfg.message != blank or cfg.showCountdown == true -%}
+  {%- assign has_content = true -%}
+{%- endif -%}
+
+{% if cfg.active == true and has_content %}
   {% assign msg = cfg.message %}
   {% assign cta_text = cfg.ctaText %}
   {% assign link_type = cfg.linkType | default: 'custom' %}
