@@ -1,20 +1,27 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
-
 client_id = "1a6c0b20151768c7f703a816ba38e379"
-name = "Setting Deadline Bar"
 application_url = "https://settingdeadlinebar.shop"
 embedded = true
-
-[access_scopes]
-# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = ""
-
-[auth]
-redirect_urls = [ "https://settingdeadlinebar.shop/api/auth" ]
+name = "Setting Deadline Bar"
 
 [webhooks]
 api_version = "2027-01"
 
+[[webhooks.subscriptions]]
+compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+uri = "/webhooks/compliance"
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "read_products"
+
+[auth]
+redirect_urls = [
+  "https://settingdeadlinebar.shop/auth/callback",
+  "https://settingdeadlinebar.shop/auth/shopify/callback",
+  "https://settingdeadlinebar.shop/api/auth"
+]
+
 [build]
 include_config_on_deploy = true
-automatically_update_urls_on_dev = true
+automatically_update_urls_on_dev = false
