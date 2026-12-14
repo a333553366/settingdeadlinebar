@@ -1,0 +1,283 @@
+﻿{% assign cfg = app.metafields.settingdeadlinebar.settings.value %}
+
+{% if cfg.active == true and (cfg.message != blank or cfg.showCountdown == true) %}
+  {% assign msg = cfg.message %}
+  {% assign cta_text = cfg.ctaText %}
+  {% assign link_type = cfg.linkType | default: 'custom' %}
+  {% assign link_url = cfg.linkUrl %}
+  {% assign new_tab = cfg.openInNewTab %}
+  {% assign dismissible = cfg.dismissible %}
+  {% assign is_sticky = cfg.sticky %}
+  {% assign bg_color = cfg.bgColor | default: '#111827' %}
+  {% assign text_color = cfg.textColor | default: '#ffffff' %}
+  {% assign btn_bg = cfg.btnBgColor | default: '#ffffff' %}
+  {% assign btn_text = cfg.btnTextColor | default: '#111827' %}
+  {% assign font_size = cfg.fontSize | default: '14' %}
+  {% assign show_cd = cfg.showCountdown %}
+  {% assign cd_mode = cfg.countdownMode | default: 'fixed' %}
+  {% assign cd_ends = cfg.countdownEndsAt %}
+  {% assign cd_minutes = cfg.countdownMinutes | default: 15 %}
+  {% assign cd_reset = cfg.countdownReset %}
+  {% assign cd_expired_text = cfg.countdownExpiredText %}
+  {% assign cd_expired_action = cfg.countdownExpiredAction | default: 'hide' %}
+
+  <div
+    id="settingdeadlinebar-top-bar"
+    role="region"
+    aria-label="Store Deadline Bar"
+    data-msg-key="{{ msg | url_encode }}"
+    data-dismissible="{{ dismissible }}"
+    style="
+      display: none;
+      width: 100%;
+      background-color: {{ bg_color }};
+      color: {{ text_color }};
+      font-size: {{ font_size }}px;
+      line-height: 1.4;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      box-sizing: border-box;
+      z-index: 9999;
+      {% if is_sticky == true %}
+        position: sticky;
+        top: 0;
+      {% else %}
+        position: relative;
+      {% endif %}
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    "
+  >
+    <div
+      style="
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 10px 40px 10px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        text-align: center;
+        position: relative;
+      "
+    >
+      {% if link_type != 'none' and link_url != blank and cta_text == blank %}
+        <a
+          href="{{ link_url | escape }}"
+          {% if new_tab == true %}target="_blank" rel="noopener noreferrer"{% endif %}
+          style="
+            color: {{ text_color }};
+            text-decoration: none;
+            font-weight: 500;
+            letter-spacing: 0.2px;
+          "
+        >
+          {{ msg | escape }} &rarr;
+        </a>
+      {% else %}
+        <span style="font-weight: 500; letter-spacing: 0.2px;">
+          {{ msg | escape }}
+        </span>
+
+        {% if link_type != 'none' and cta_text != blank and link_url != blank %}
+          <a
+            href="{{ link_url | escape }}"
+            {% if new_tab == true %}target="_blank" rel="noopener noreferrer"{% endif %}
+            style="
+              display: inline-block;
+              background-color: {{ btn_bg }};
+              color: {{ btn_text }};
+              font-size: 12px;
+              font-weight: 700;
+              padding: 4px 12px;
+              border-radius: 999px;
+              text-decoration: none;
+              white-space: nowrap;
+              line-height: 1.3;
+              transition: opacity 0.15s ease;
+            "
+            onmouseover="this.style.opacity='0.88'"
+            onmouseout="this.style.opacity='1'"
+          >
+            {{ cta_text | escape }}
+          </a>
+        {% endif %}
+      {% endif %}
+
+      {% if show_cd == true %}
+        <span
+          data-countdown
+          data-mode="{{ cd_mode }}"
+          data-ends-at="{{ cd_ends }}"
+          data-minutes="{{ cd_minutes }}"
+          data-reset="{{ cd_reset }}"
+          data-expired-action="{{ cd_expired_action }}"
+          data-expired-text="{{ cd_expired_text | escape }}"
+          style="
+            font-variant-numeric: tabular-nums;
+            font-feature-settings: 'tnum';
+            font-weight: 700;
+            font-size: 16px;
+            letter-spacing: 0.02em;
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.16);
+            white-space: nowrap;
+          "
+        >-- : -- : --</span>
+      {% endif %}
+
+      {% if dismissible == true %}
+        <button
+          type="button"
+          id="settingdeadlinebar-close-btn"
+          aria-label="Close deadline bar"
+          style="
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            color: {{ text_color }};
+            opacity: 0.75;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 4px 8px;
+          "
+        >
+          &times;
+        </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      function initDeadlineBar() {
+        var bar = document.getElementById('settingdeadlinebar-top-bar');
+        if (!bar || bar.dataset.initialized) return;
+        bar.dataset.initialized = 'true';
+
+        var storageKey = 'settingdeadlinebar_dismissed_' + (bar.dataset.msgKey || 'default');
+        var isDismissible = bar.dataset.dismissible === 'true';
+
+        if (isDismissible) {
+          try {
+            if (window.sessionStorage.getItem(storageKey) === '1') {
+              return;
+            }
+          } catch (e) {}
+        }
+
+        if (document.body && bar.parentNode !== document.body) {
+          document.body.insertBefore(bar, document.body.firstChild);
+        }
+
+        bar.style.display = 'block';
+
+        var closeBtn = document.getElementById('settingdeadlinebar-close-btn');
+        if (closeBtn) {
+          closeBtn.addEventListener('click', function() {
+            bar.style.display = 'none';
+            try {
+              window.sessionStorage.setItem(storageKey, '1');
+            } catch (e) {}
+          });
+        }
+      }
+
+      function initCountdown() {
+        var el = document.querySelector('[data-countdown]');
+        if (!el || el.dataset.cdInit === 'true') return;
+        el.dataset.cdInit = 'true';
+
+        var bar = document.getElementById('settingdeadlinebar-top-bar');
+        var KEY = 'settingdeadlinebar_cd_start';
+        var mode = el.dataset.mode;
+        var minutes = parseInt(el.dataset.minutes, 10) || 15;
+        var reset = el.dataset.reset === 'true';
+        var expiredAction = el.dataset.expiredAction || 'hide';
+        var expiredText = el.dataset.expiredText || 'Deal ended';
+
+        function pad(n) { return n < 10 ? '0' + n : String(n); }
+
+        function resolveEnd() {
+          if (mode === 'evergreen') {
+            var start = parseInt(window.localStorage.getItem(KEY) || '', 10);
+            if (!start || isNaN(start)) {
+              start = Date.now();
+              try { window.localStorage.setItem(KEY, String(start)); } catch (e) {}
+            }
+            var end = start + minutes * 60000;
+            if (Date.now() >= end && reset) {
+              start = Date.now();
+              try { window.localStorage.setItem(KEY, String(start)); } catch (e) {}
+              end = start + minutes * 60000;
+            }
+            return end;
+          }
+          var t = new Date(el.dataset.endsAt).getTime();
+          return isNaN(t) ? null : t;
+        }
+
+        function finish() {
+          if (expiredAction === 'show') {
+            el.textContent = expiredText;
+            el.style.background = 'transparent';
+            el.style.padding = '0';
+          } else if (bar) {
+            bar.style.display = 'none';
+          }
+        }
+
+        function render() {
+          var end = resolveEnd();
+          if (end === null) {
+            if (bar) bar.style.display = 'none';
+            return false;
+          }
+          var left = end - Date.now();
+          if (left <= 0) {
+            finish();
+            return false;
+          }
+          var total = Math.floor(left / 1000);
+          var d = Math.floor(total / 86400);
+          var h = Math.floor((total % 86400) / 3600);
+          var m = Math.floor((total % 3600) / 60);
+          var s = total % 60;
+          el.textContent =
+            (d > 0 ? d + 'd ' : '') +
+            pad(h) + ' : ' + pad(m) + ' : ' + pad(s);
+          return true;
+        }
+
+        if (render()) {
+          var timer = setInterval(function() {
+            if (!render()) clearInterval(timer);
+          }, 1000);
+        }
+      }
+
+      function boot() {
+        initDeadlineBar();
+        initCountdown();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+      } else {
+        boot();
+      }
+    })();
+  </script>
+{% endif %}
+
+{% schema %}
+{
+  "name": "Deadline Bar",
+  "target": "body",
+  "settings": []
+}
+{% endschema %}
