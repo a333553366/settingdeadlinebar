@@ -26,6 +26,12 @@
   top: 0;
 }
 
+/* 购物车抽屉 / 弹层打开时让出层级，避免顶栏压在遮罩之上置顶显示 */
+.sdb.is-behind {
+  position: static !important;
+  z-index: auto !important;
+}
+
 .sdb__inner {
   position: relative;
   max-width: 1280px;

@@ -10,6 +10,26 @@
   var BAR_ID = "settingdeadlinebar-top-bar";
   var START_KEY = "settingdeadlinebar_cd_start";
 
+  /* 可能成为全屏遮罩/抽屉的浮层候选（类名或 id 含这些关键字） */
+  var OVERLAY_SELECTOR = [
+    "dialog[open]",
+    '[aria-modal="true"]',
+    '[role="dialog"]',
+    "cart-drawer",
+    '[class*="drawer" i]',
+    '[id*="drawer" i]',
+    '[class*="modal" i]',
+    '[id*="modal" i]',
+    '[class*="overlay" i]',
+    '[id*="overlay" i]',
+    '[class*="popup" i]',
+    '[id*="popup" i]',
+    '[class*="backdrop" i]',
+    '[id*="backdrop" i]',
+    '[class*="lightbox" i]',
+    '[id*="lightbox" i]'
+  ].join(",");
+
   function pad(n) {
     return n < 10 ? "0" + n : String(n);
   }
@@ -34,6 +54,8 @@
 
     bar.style.display = "block";
 
+    initOverlayGuard(bar);
+
     var closeBtn = bar.querySelector("[data-close]");
     if (closeBtn) {
       closeBtn.addEventListener("click", function () {
@@ -46,6 +68,90 @@
 
     var timer = bar.querySelector("[data-countdown]");
     if (timer) initCountdown(bar, timer);
+  }
+
+  /* 吸顶栏与浮层的层级协调：
+   * 吸顶栏 z-index 较高（避免被主题粘性头部盖住），
+   * 当购物车抽屉/弹层等全屏浮层打开时，临时让出层级回到普通文档流，
+   * 浮层关闭后自动恢复吸顶。
+   */
+  function initOverlayGuard(bar) {
+    if (!bar || bar.dataset.sticky !== "true") return;
+
+    var scheduled = false;
+
+    function overlayOpen() {
+      var vw = window.innerWidth || document.documentElement.clientWidth;
+      var vh = window.innerHeight || document.documentElement.clientHeight;
+      var nodes;
+      try {
+        nodes = document.querySelectorAll(OVERLAY_SELECTOR);
+      } catch (e) {
+        nodes = [];
+      }
+
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (el === bar || bar.contains(el)) continue;
+
+        var cs = window.getComputedStyle(el);
+        if (cs.position !== "fixed" && cs.position !== "absolute") continue;
+        if (cs.display === "none" || cs.visibility === "hidden") continue;
+        if (cs.pointerEvents === "none" || parseFloat(cs.opacity) === 0) continue;
+
+        var r = el.getBoundingClientRect();
+        // 必须是几乎铺满视口的浮层/遮罩
+        if (r.width < vw * 0.9 || r.height < vh * 0.9) continue;
+        if (r.top > 2 || r.left > 2 || r.bottom < vh - 2 || r.right < vw - 2) continue;
+        return true;
+      }
+
+      // 兜底：主题用 overflow:hidden 锁滚动表示有浮层打开
+      var body = document.body;
+      var root = document.documentElement;
+      if (body && (body.classList.contains("overflow-hidden") || root.classList.contains("overflow-hidden"))) {
+        return true;
+      }
+      if (body && body.style.overflow === "hidden") return true;
+
+      return false;
+    }
+
+    function update() {
+      scheduled = false;
+      bar.classList.toggle("is-behind", overlayOpen());
+    }
+
+    function schedule() {
+      if (scheduled) return;
+      scheduled = true;
+      window.setTimeout(update, 80);
+    }
+
+    update();
+
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    document.addEventListener("click", schedule, true);
+    document.addEventListener("keydown", schedule, true);
+    document.addEventListener("shopify:section:load", schedule);
+    document.addEventListener("cart:updated", schedule);
+
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(schedule);
+      mo.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class", "style", "open", "hidden", "aria-hidden"]
+      });
+      mo.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class", "style"]
+      });
+    }
+
+    window.setInterval(schedule, 700);
   }
 
   function initCountdown(bar, el) {
